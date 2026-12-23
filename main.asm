@@ -28,7 +28,8 @@ open_error:    .asciiz "Could not open the input file.\n"
 read_error:    .asciiz "Could not read the input file.\n"
 empty_error:   .asciiz "The input file is empty.\n"
 size_error:    .asciiz "The input file is too large for MARS memory.\n"
-parse_error:   .asciiz "The input file contains invalid data.\n"
+parse_error:   .asciiz "Invalid input: put the target on the first line, then 32-bit integers separated by spaces or new lines.\n"
+count_error:   .asciiz "Invalid input: the list has more than 20 numbers.\n"
 result_error:  .asciiz "Invalid output length.\n"
 output_error:  .asciiz "Could not open output.txt for writing.\n"
 write_error:   .asciiz "Could not write output.txt.\n"
@@ -119,6 +120,8 @@ input_done:
 
     jal parse_input
     nop
+    li $t1, 2                   # 2 means more than 20 numbers
+    beq $v0, $t1, too_many_numbers
     bnez $v0, input_invalid
     jal make_result
     nop
@@ -172,6 +175,9 @@ input_empty:
     j show_message
 input_invalid:
     la $a0, parse_error
+    j show_message
+too_many_numbers:
+    la $a0, count_error
     j show_message
 bad_result:
     la $a0, result_error
