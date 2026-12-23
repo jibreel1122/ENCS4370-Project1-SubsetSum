@@ -1,23 +1,23 @@
 # parse.asm
-# parse_input: reads the text in input_text and fills target, count and numbers.
-#              $v0 = 0 if the input is valid, 1 if it is invalid,
-#              2 if there are more than 20 numbers.
-# int_to_text: writes the integer in $a0 as text at the address in $a1.
-#              $v0 = number of bytes written (no terminator).
+# parse_input: reads input_text and fills target,count and numbers
+#              $v0 = 0 if valid , 1 if invalid,
+#              2 if more than 20 numbers
+#int_to_text: writes the integer in $a0 as text at address $a1
+#              $v0 = number of bytes written (no terminator)
 
 .text
 .globl parse_input
 .globl int_to_text
 
 parse_input:
-    lw $t0, input_text          # address of the current character
+    lw $t0, input_text          # address of current char
     lw $t1, input_len
-    addu $t1, $t0, $t1          # address after the last character
-    li $t2, 0                   # how many values we read so far
-    la $t3, numbers             # where the next number is stored
+    addu $t1, $t0, $t1          #address after the last char
+    li $t2, 0                   #how many values we read so far
+    la $t3, numbers             # where to store the next number
     sw $zero, count
 
-# Skip spaces and tabs before the target
+#skip spaces and tabs before the target
 p_initial_ws:
     bgeu $t0, $t1, bad_input
     lbu $t4, 0($t0)
@@ -30,17 +30,17 @@ p_initial_next:
     addiu $t0, $t0, 1
     j p_initial_ws
 
-# Skip the spaces and new lines between the numbers
+# skip spaces and new lines between the numbers
 skip_spaces:
-    bgeu $t0, $t1, check_count  # end of the text
+    bgeu $t0, $t1, check_count  #end of the text
     lbu $t4, 0($t0)
-    li $t5, 32                  # space
+    li $t5, 32                  #space
     beq $t4, $t5, next_char
-    li $t5, 9                   # tab
+    li $t5, 9                   #tab
     beq $t4, $t5, next_char
     li $t5, 10                  # new line
     beq $t4, $t5, next_char
-    li $t5, 13                  # carriage return
+    li $t5, 13                  #carriage return
     beq $t4, $t5, next_char
     j read_value
 next_char:
@@ -48,10 +48,10 @@ next_char:
     j skip_spaces
 
 read_value:
-    li $t6, 0                   # 1 if the value is negative
+    li $t6, 0                   #1 if negative
     li $t5, 45                  # '-'
     beq $t4, $t5, negative
-    li $t5, 43                  # '+'
+    li $t5, 43                  #'+'
     beq $t4, $t5, skip_sign
     j start_digits
 negative:
@@ -60,7 +60,7 @@ skip_sign:
     addiu $t0, $t0, 1
 
 start_digits:
-    li $t7, 0                   # the value
+    li $t7, 0                   #the value
     li $t8, 0                   # number of digits
 
 digit_loop:
@@ -68,22 +68,22 @@ digit_loop:
     lbu $t4, 0($t0)
     li $t5, 32                  # space
     beq $t4, $t5, end_value
-    li $t5, 9                   # tab
+    li $t5, 9                   #tab
     beq $t4, $t5, end_value
-    li $t5, 10                  # new line
+    li $t5, 10                  #new line
     beq $t4, $t5, end_value
     li $t5, 13                  # carriage return
     beq $t4, $t5, end_value
-    addiu $t4, $t4, -48         # character to digit
+    addiu $t4, $t4, -48         #char to digit
     li $t5, 9
     bgtu $t4, $t5, bad_input    # not a digit
 
-    # check that the value will still fit in 32 bits
-    # (the limits are 2147483647 and -2147483648)
+    #check the value still fits in 32 bits
+    # limits are 2147483647 , -2147483648
     li $t5, 214748364
     bgtu $t7, $t5, bad_input
     bne $t7, $t5, add_digit
-    addiu $t9, $t6, 7           # last digit can be 7, or 8 if negative
+    addiu $t9, $t6, 7           #last digit max is 7,or 8 if negative
     bgtu $t4, $t9, bad_input
 add_digit:
     li $t5, 10
@@ -94,9 +94,9 @@ add_digit:
     j digit_loop
 
 end_value:
-    beqz $t8, bad_input         # no digits, for example a single '-'
+    beqz $t8, bad_input         #no digits, like a single '-'
     beqz $t6, save_value
-    subu $t7, $zero, $t7        # negative value
+    subu $t7, $zero, $t7        # make it negative
 
 save_value:
     bnez $t2, save_number
@@ -105,7 +105,7 @@ save_value:
     j target_line_end
 
 save_number:
-    addiu $t9, $t2, -1          # numbers stored so far
+    addiu $t9, $t2, -1          #numbers stored so far
     li $t5, 20
     bge $t9, $t5, too_many      # more than 20 numbers
     sw $t7, 0($t3)
@@ -113,7 +113,7 @@ save_number:
     addiu $t2, $t2, 1
     j skip_spaces
 
-# Check that target is alone on the first line
+#target must be alone on the first line
 target_line_end:
     bgeu $t0, $t1, bad_input
     lbu $t4, 0($t0)
@@ -122,7 +122,7 @@ target_line_end:
     li $t5, 9
     beq $t4, $t5, target_next
     li $t5, 10
-    beq $t4, $t5, skip_spaces   # end of the first line
+    beq $t4, $t5, skip_spaces   #end of first line
     li $t5, 13
     beq $t4, $t5, skip_spaces
     j bad_input
@@ -133,7 +133,7 @@ target_next:
 
 check_count:
     li $t5, 2
-    blt $t2, $t5, bad_input     # we need the target and one number at least
+    blt $t2, $t5, bad_input     # need the target and at least one number
     addiu $t2, $t2, -1
     sw $t2, count
     li $v0, 0
@@ -149,29 +149,29 @@ too_many:
 
 
 int_to_text:
-    move $t0, $a1               # where to write
+    move $t0, $a1               #where to write
     move $t1, $a0               # the number
     bgez $t1, convert
-    li $t2, 45                  # '-'
+    li $t2, 45                  #'-'
     sb $t2, 0($t0)
     addiu $t0, $t0, 1
     subu $t1, $zero, $t1        # make it positive
 
 convert:
     li $t3, 10
-    li $t4, 0                   # number of digits
-    addiu $sp, $sp, -12         # temporary space for the digits
+    li $t4, 0                   #number of digits
+    addiu $sp, $sp, -12         # temp space for the digits
 get_digits:
     divu $t1, $t3
-    mfhi $t5                    # last digit
-    mflo $t1                    # the rest of the number
-    addiu $t5, $t5, 48          # digit to character
+    mfhi $t5                    #last digit
+    mflo $t1                    #rest of the number
+    addiu $t5, $t5, 48          # digit to char
     addu $t6, $sp, $t4
     sb $t5, 0($t6)
     addiu $t4, $t4, 1
     bnez $t1, get_digits
 
-write_digits:                   # the digits are reversed, so write them backwards
+write_digits:                   # digits are reversed,so write them backwards
     addiu $t4, $t4, -1
     addu $t6, $sp, $t4
     lbu $t5, 0($t6)
@@ -180,5 +180,5 @@ write_digits:                   # the digits are reversed, so write them backwar
     bnez $t4, write_digits
 
     addiu $sp, $sp, 12
-    subu $v0, $t0, $a1          # bytes written
+    subu $v0, $t0, $a1          #bytes written
     jr $ra

@@ -1,9 +1,9 @@
 # subset.asm
-# make_result:   finds a subset with the target sum and writes the output text
-#                in result and its length in result_len.
-# subset_search: tries the numbers one by one using recursion.
-# verify_subset: adds the chosen numbers again to check the sum.
-# append_text:   copies a string into the output text.
+# make_result: finds a subset with the target sum , writes the output text
+#              in result and its length in result_len
+#subset_search: tries the numbers one by one with recursion
+# verify_subset: adds the chosen numbers again to check the sum
+#append_text: copies a string into the output text
 
 .data
 target_label:  .asciiz "Target Sum: "
@@ -22,7 +22,7 @@ make_result:
     sw   $s3, 12($sp)
     sw   $ra, 16($sp)
 
-    # Both output cases start with the target sum
+    #both output cases start with the target sum
     la   $s0, result            # where to write next
     la   $a0, target_label
     move $a1, $s0
@@ -34,13 +34,13 @@ make_result:
     jal  int_to_text
     addu $s0, $s0, $v0
 
-    # These registers do not change during the search
+    # these don't change during the search
     lw   $t0, count
     sll  $t0, $t0, 2
     la   $s1, numbers
-    addu $s1, $s1, $t0          # address after the last number
-    lw   $s2, target            # low 32 bits of the target
-    sra  $s3, $s2, 31           # high 32 bits (sign of the target)
+    addu $s1, $s1, $t0          #address after the last number
+    lw   $s2, target            #low 32 bits of target
+    sra  $s3, $s2, 31           # high 32 bits (sign of target)
 
     la   $a0, numbers
     li   $a1, 0
@@ -59,7 +59,7 @@ build_found:
     jal  append_text
     addu $s0, $s0, $v0
 
-    li   $s1, 0                 # index in the subset
+    li   $s1, 0                 #index in the subset
     lw   $s2, subset_count
 
 output_loop:
@@ -74,7 +74,7 @@ output_loop:
     addu $s0, $s0, $v0
 
     addi $s1, $s1, 1
-    beq  $s1, $s2, output_sum   # no space after the last number
+    beq  $s1, $s2, output_sum   #no space after the last number
 
     li   $t0, 32
     sb   $t0, 0($s0)
@@ -88,12 +88,12 @@ output_sum:
     jal  append_text
     addu $s0, $s0, $v0
 
-    lw   $a0, target            # verify_subset checked that the sum equals it
+    lw   $a0, target            # same as the sum,verify_subset checked it
     move $a1, $s0
     jal  int_to_text
     addu $s0, $s0, $v0
 
-    li   $t0, 10                # new line at the end
+    li   $t0, 10                #new line at the end
     sb   $t0, 0($s0)
     addi $s0, $s0, 1
     j    make_result_done
@@ -107,9 +107,9 @@ build_no_solution:
 
 make_result_done:
     la   $t0, result
-    subu $t0, $s0, $t0          # length = end - start
+    subu $t0, $s0, $t0          #length = end - start
     sw   $t0, result_len
-    sb   $zero, 0($s0)          # end of string, used when printing
+    sb   $zero, 0($s0)          # end of string , for printing
 
     lw   $s0, 0($sp)
     lw   $s1, 4($sp)
@@ -120,8 +120,8 @@ make_result_done:
     jr   $ra
 
 
-# append_text: copies the string at $a0 to the address in $a1.
-#              $v0 = number of bytes copied (no terminator).
+#append_text: copies the string at $a0 to address $a1
+#             $v0 = number of bytes copied (no terminator)
 append_text:
     li   $v0, 0
 copy_char:
@@ -137,34 +137,34 @@ copy_done:
 
 
 # subset_search: $a0 = address of the current number
-#                $a1, $a2 = low and high 32 bits of the sum so far
-#                $a3 = address of the next free place in subset
-#                $s1 = end of numbers, $s2, $s3 = target (low, high)
-#                $v0 = 1 if a subset was found, 0 if not.
-# Two 32-bit numbers can overflow, so the sum is kept in 64 bits.
+#                $a1,$a2 = low and high 32 bits of the sum so far
+#                $a3 = next free place in subset
+#                $s1 = end of numbers , $s2,$s3 = target (low, high)
+#                $v0 = 1 if found, 0 if not
+#adding 32-bit numbers can overflow,so the sum is 64 bits
 subset_search:
     addi $sp, $sp, -20
     sw   $ra, 0($sp)
 
 search_loop:
     lw   $t2, 0($a0)
-    sw   $t2, 0($a3)            # take the current number
+    sw   $t2, 0($a3)            #take the current number
 
-    # 64-bit sum = old sum + number
-    addu $t3, $a1, $t2          # add the low parts
-    sltu $t4, $t3, $a1          # carry = 1 if the low part wrapped around
+    #64-bit sum = old sum + number
+    addu $t3, $a1, $t2          # add low parts
+    sltu $t4, $t3, $a1          #carry = 1 if the low part wrapped around
     sra  $t5, $t2, 31           # high part of the number (0 or -1)
     addu $t5, $a2, $t5
-    addu $t5, $t5, $t4          # add the high parts and the carry
+    addu $t5, $t5, $t4          #add high parts and the carry
 
     bne  $t3, $s2, search_next
     beq  $t5, $s3, search_found
 
 search_next:
     addi $t0, $a0, 4
-    beq  $t0, $s1, search_fail  # this was the last number
+    beq  $t0, $s1, search_fail  #this was the last number
 
-    # Keep this number and search the ones after it
+    #keep this number, search the ones after it
     sw   $a0, 4($sp)
     sw   $a1, 8($sp)
     sw   $a2, 12($sp)
@@ -177,7 +177,7 @@ search_next:
     jal  subset_search
     bnez $v0, search_done
 
-    # It did not work, so skip this number and use the old sum
+    # didn't work,so skip this number and use the old sum
     lw   $a0, 4($sp)
     lw   $a1, 8($sp)
     lw   $a2, 12($sp)
@@ -189,7 +189,7 @@ search_found:
     la   $t0, subset
     subu $t0, $a3, $t0
     srl  $t0, $t0, 2
-    addi $t0, $t0, 1            # how many numbers were taken
+    addi $t0, $t0, 1            #how many numbers we took
     sw   $t0, subset_count
     li   $v0, 1
     j    search_done
@@ -203,13 +203,13 @@ search_done:
     jr   $ra
 
 
-# verify_subset: adds the subset again in 64 bits and compares it with target.
-#                $v0 = 1 if the sum is correct, 0 if not.
+#verify_subset: adds the subset again in 64 bits, compares it with target
+#               $v0 = 1 if the sum is correct , 0 if not
 verify_subset:
     lw   $t0, subset_count
-    li   $t3, 0                 # index
+    li   $t3, 0                 #index
     li   $t4, 0                 # low part of the sum
-    li   $t5, 0                 # high part of the sum
+    li   $t5, 0                 #high part of the sum
     la   $t6, subset
 
 verify_loop:
@@ -218,7 +218,7 @@ verify_loop:
     lw   $t7, 0($t6)
 
     addu $t8, $t4, $t7
-    sltu $t9, $t8, $t4          # carry from the low part
+    sltu $t9, $t8, $t4          #carry from the low part
 
     sra  $t7, $t7, 31           # high part of the number
     addu $t5, $t5, $t7

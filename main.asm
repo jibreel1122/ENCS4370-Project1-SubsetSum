@@ -20,7 +20,7 @@ subset_count: .word 0
 result:       .space 512
 result_len:   .word 0
 
-file_path:     .space 268           # 256 for the path, extra space for output.txt
+file_path:     .space 268           #256 for the path,the rest is for output.txt
 input_buffer:  .space 8192
 output_name:   .asciiz "output.txt"
 path_prompt:   .asciiz "Enter the input file name or path: "
@@ -46,7 +46,7 @@ main:
     li $v0, 8
     syscall
 
-    # Replace the newline at the end of the path with a zero
+    #replace the newline at the end of the path with zero
     la $t1, file_path
     li $t2, 10
 find_path_end:
@@ -60,19 +60,19 @@ end_path:
 
 open_input:
     la $a0, file_path
-    li $a1, 0                   # 0 = read
+    li $a1, 0                   #0 = read
     li $a2, 0
     li $v0, 13
     syscall
     bltz $v0, input_open_failed
-    move $t0, $v0               # Input descriptor
+    move $t0, $v0               # input descriptor
 
     move $a0, $t0
     la $a1, input_buffer
     li $a2, 8192
     li $v0, 14
     syscall
-    move $t1, $v0               # Number of bytes read
+    move $t1, $v0               #bytes read
 
     move $a0, $t0
     li $v0, 16
@@ -81,14 +81,14 @@ open_input:
     bltz $t1, input_read_failed
     beqz $t1, input_empty
     li $t2, 8192
-    beq $t1, $t2, input_too_large   # The buffer is full
+    beq $t1, $t2, input_too_large   # buffer is full
 
     la $t2, input_buffer
     sw $t2, input_text
     sw $t1, input_len
 
     jal parse_input
-    li $t1, 2                   # 2 means more than 20 numbers
+    li $t1, 2                   #2 means more than 20 numbers
     beq $v0, $t1, too_many_numbers
     bnez $v0, input_invalid
     jal make_result
@@ -97,10 +97,10 @@ open_input:
     li $v0, 4
     syscall
 
-    # Put output.txt in the same folder as the input file
+    # put output.txt in the same folder as the input
     la $t0, file_path
-    move $t1, $t0               # Where the file name starts
-    li $t2, 47                  # '/'
+    move $t1, $t0               #where the file name starts
+    li $t2, 47                  #'/'
     li $t3, 92                  # '\'
 find_folder:
     lbu $t4, 0($t0)
@@ -122,12 +122,12 @@ copy_name:
     bnez $t4, copy_name
 
     la $a0, file_path
-    li $a1, 1                   # 1 = write
+    li $a1, 1                   #1 = write
     li $a2, 0
     li $v0, 13
     syscall
     bltz $v0, output_open_failed
-    move $t0, $v0               # Output descriptor
+    move $t0, $v0               # output descriptor
 
     move $a0, $t0
     la $a1, result
