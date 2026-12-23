@@ -1,3 +1,0 @@
-count:   .word 5
-numbers: .word 3, 34, 4, 12, 5
-target:  .word 9
