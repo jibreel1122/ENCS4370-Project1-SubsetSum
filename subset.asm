@@ -109,6 +109,7 @@ make_result_done:
     la   $t0, result
     subu $t0, $s0, $t0          # length = end - start
     sw   $t0, result_len
+    sb   $zero, 0($s0)          # end of string, used when printing
 
     lw   $s0, 0($sp)
     lw   $s1, 4($sp)
