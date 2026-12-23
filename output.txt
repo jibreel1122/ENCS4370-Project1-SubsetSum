@@ -1,0 +1,4 @@
+Target Sum: 9
+Status: Solution Found
+Subset: 3 4 2
+Subset Sum: 9
