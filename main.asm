@@ -20,17 +20,16 @@ subset_count: .word 0
 result:       .space 512
 result_len:   .word 0
 
-file_path:     .space 4096
+file_path:     .space 256
+input_buffer:  .space 8192
 output_path:   .asciiz "output.txt"
 path_prompt:   .asciiz "Enter the input file name or path: "
-path_error:    .asciiz "Enter a valid input file path.\n"
 open_error:    .asciiz "Could not open the input file.\n"
 read_error:    .asciiz "Could not read the input file.\n"
 empty_error:   .asciiz "The input file is empty.\n"
-size_error:    .asciiz "The input file is too large for MARS memory.\n"
-parse_error:   .asciiz "Invalid input: put the target on the first line, then 32-bit integers separated by spaces or new lines.\n"
-count_error:   .asciiz "Invalid input: the list has more than 20 numbers.\n"
-result_error:  .asciiz "Invalid output length.\n"
+size_error:    .asciiz "The input file is too large.\n"
+parse_error:   .asciiz "Invalid input. Use a target on the first line, then 32-bit integers.\n"
+count_error:   .asciiz "Invalid input. The list has more than 20 numbers.\n"
 output_error:  .asciiz "Could not open output.txt for writing.\n"
 write_error:   .asciiz "Could not write output.txt.\n"
 done_message:  .asciiz "Result written to output.txt.\n"
@@ -43,97 +42,60 @@ main:
     syscall
 
     la $a0, file_path
-    li $a1, 4096
+    li $a1, 256
     li $v0, 8
     syscall
 
-    # Remove the newline. A missing newline means the path was truncated.
-    la $t0, file_path
-    move $t1, $t0
+    # Replace the newline at the end of the path with a zero
+    la $t1, file_path
     li $t2, 10
 find_path_end:
     lbu $t3, 0($t1)
-    beqz $t3, bad_path
+    beqz $t3, open_input
     beq $t3, $t2, end_path
     addiu $t1, $t1, 1
     j find_path_end
 end_path:
-    beq $t0, $t1, bad_path
     sb $zero, 0($t1)
 
+open_input:
     la $a0, file_path
-    move $a1, $zero
-    move $a2, $zero
+    li $a1, 0                   # 0 = read
+    li $a2, 0
     li $v0, 13
     syscall
     bltz $v0, input_open_failed
     move $t0, $v0               # Input descriptor
 
-    li $a0, 4096
-    li $v0, 9
-    syscall
-    sw $v0, input_text
-    move $t1, $v0               # Next byte to fill
-    li $t2, 4095                # Leave a byte for the terminator
-read_input:
     move $a0, $t0
-    move $a1, $t1
-    move $a2, $t2
+    la $a1, input_buffer
+    li $a2, 8192
     li $v0, 14
     syscall
-    bltz $v0, input_read_failed
-    beqz $v0, input_done
-    addu $t1, $t1, $v0
-    subu $t2, $t2, $v0
-    bnez $t2, read_input
+    move $t1, $v0               # Number of bytes read
 
-    # Use the spare byte to check for EOF before growing the buffer.
-    move $a0, $t0
-    move $a1, $t1
-    li $a2, 1
-    li $v0, 14
-    syscall
-    bltz $v0, input_read_failed
-    beqz $v0, input_done
-
-    # MARS requires allocations to end below the default data segment limit.
-    addiu $t1, $t1, 1
-    addiu $t3, $t1, 4096
-    li $t4, 0x10400000
-    bgeu $t3, $t4, input_too_large
-    li $a0, 4096
-    li $v0, 9
-    syscall
-    li $t2, 4095
-    j read_input
-
-input_done:
     move $a0, $t0
     li $v0, 16
     syscall
 
-    lw $t2, input_text
-    subu $t2, $t1, $t2
-    beqz $t2, input_empty
-    sw $t2, input_len
-    sb $zero, 0($t1)
+    bltz $t1, input_read_failed
+    beqz $t1, input_empty
+    li $t2, 8192
+    beq $t1, $t2, input_too_large   # The buffer is full
+
+    la $t2, input_buffer
+    sw $t2, input_text
+    sw $t1, input_len
 
     jal parse_input
-    nop
     li $t1, 2                   # 2 means more than 20 numbers
     beq $v0, $t1, too_many_numbers
     bnez $v0, input_invalid
     jal make_result
-    nop
-
-    lw $t1, result_len
-    blez $t1, bad_result
-    li $t2, 512
-    bgt $t1, $t2, bad_result
 
     la $a0, output_path
-    li $a1, 1
-    move $a2, $zero
+    li $a1, 1                   # 1 = write
+    li $a2, 0
     li $v0, 13
     syscall
     bltz $v0, output_open_failed
@@ -141,34 +103,26 @@ input_done:
 
     move $a0, $t0
     la $a1, result
-    move $a2, $t1
+    lw $a2, result_len
     li $v0, 15
     syscall
-    move $t2, $v0
+    move $t1, $v0
 
     move $a0, $t0
     li $v0, 16
     syscall
-    bne $t2, $t1, output_write_failed
+    bltz $t1, output_write_failed
     la $a0, done_message
     j show_message
 
-bad_path:
-    la $a0, path_error
-    j show_message
 input_open_failed:
     la $a0, open_error
     j show_message
 input_read_failed:
-    la $t1, read_error
-    j close_input_with_error
+    la $a0, read_error
+    j show_message
 input_too_large:
-    la $t1, size_error
-close_input_with_error:
-    move $a0, $t0
-    li $v0, 16
-    syscall
-    move $a0, $t1
+    la $a0, size_error
     j show_message
 input_empty:
     la $a0, empty_error
@@ -178,9 +132,6 @@ input_invalid:
     j show_message
 too_many_numbers:
     la $a0, count_error
-    j show_message
-bad_result:
-    la $a0, result_error
     j show_message
 output_open_failed:
     la $a0, output_error
