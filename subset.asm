@@ -15,38 +15,32 @@ none_message:  .asciiz "\nStatus: No Solution Exists\nMessage: No subset sums to
 .globl make_result
 
 make_result:
-    addi $sp, $sp, -24
+    addi $sp, $sp, -20
     sw   $s0, 0($sp)
     sw   $s1, 4($sp)
     sw   $s2, 8($sp)
     sw   $s3, 12($sp)
-    sw   $s4, 16($sp)
-    sw   $ra, 20($sp)
-
-    sw   $zero, subset_count
+    sw   $ra, 16($sp)
 
     # Both output cases start with the target sum
     la   $s0, result            # where to write next
-    li   $s1, 0                 # length of the output text
     la   $a0, target_label
     move $a1, $s0
     jal  append_text
     addu $s0, $s0, $v0
-    addu $s1, $s1, $v0
 
     lw   $a0, target
     move $a1, $s0
     jal  int_to_text
     addu $s0, $s0, $v0
-    addu $s1, $s1, $v0
 
     # These registers do not change during the search
     lw   $t0, count
     sll  $t0, $t0, 2
-    la   $s2, numbers
-    addu $s2, $s2, $t0          # address after the last number
-    lw   $s3, target            # low 32 bits of the target
-    sra  $s4, $s3, 31           # high 32 bits (sign of the target)
+    la   $s1, numbers
+    addu $s1, $s1, $t0          # address after the last number
+    lw   $s2, target            # low 32 bits of the target
+    sra  $s3, $s2, 31           # high 32 bits (sign of the target)
 
     la   $a0, numbers
     li   $a1, 0
@@ -64,13 +58,12 @@ build_found:
     move $a1, $s0
     jal  append_text
     addu $s0, $s0, $v0
-    addu $s1, $s1, $v0
 
-    li   $s2, 0                 # index in the subset
-    lw   $s3, subset_count
+    li   $s1, 0                 # index in the subset
+    lw   $s2, subset_count
 
 output_loop:
-    sll  $t0, $s2, 2
+    sll  $t0, $s1, 2
     la   $t1, subset
     addu $t1, $t1, $t0
     lw   $a0, 0($t1)
@@ -79,15 +72,13 @@ output_loop:
     jal  int_to_text
 
     addu $s0, $s0, $v0
-    addu $s1, $s1, $v0
 
-    addi $s2, $s2, 1
-    beq  $s2, $s3, output_sum   # no space after the last number
+    addi $s1, $s1, 1
+    beq  $s1, $s2, output_sum   # no space after the last number
 
     li   $t0, 32
     sb   $t0, 0($s0)
     addi $s0, $s0, 1
-    addi $s1, $s1, 1
 
     j    output_loop
 
@@ -96,17 +87,15 @@ output_sum:
     move $a1, $s0
     jal  append_text
     addu $s0, $s0, $v0
-    addu $s1, $s1, $v0
 
     lw   $a0, target            # verify_subset checked that the sum equals it
     move $a1, $s0
     jal  int_to_text
     addu $s0, $s0, $v0
-    addu $s1, $s1, $v0
 
     li   $t0, 10                # new line at the end
     sb   $t0, 0($s0)
-    addi $s1, $s1, 1
+    addi $s0, $s0, 1
     j    make_result_done
 
 build_no_solution:
@@ -114,17 +103,19 @@ build_no_solution:
     la   $a0, none_message
     move $a1, $s0
     jal  append_text
-    addu $s1, $s1, $v0
+    addu $s0, $s0, $v0
 
 make_result_done:
-    sw   $s1, result_len
+    la   $t0, result
+    subu $t0, $s0, $t0          # length = end - start
+    sw   $t0, result_len
+
     lw   $s0, 0($sp)
     lw   $s1, 4($sp)
     lw   $s2, 8($sp)
     lw   $s3, 12($sp)
-    lw   $s4, 16($sp)
-    lw   $ra, 20($sp)
-    addi $sp, $sp, 24
+    lw   $ra, 16($sp)
+    addi $sp, $sp, 20
     jr   $ra
 
 
@@ -147,7 +138,7 @@ copy_done:
 # subset_search: $a0 = address of the current number
 #                $a1, $a2 = low and high 32 bits of the sum so far
 #                $a3 = address of the next free place in subset
-#                $s2 = end of numbers, $s3, $s4 = target (low, high)
+#                $s1 = end of numbers, $s2, $s3 = target (low, high)
 #                $v0 = 1 if a subset was found, 0 if not.
 # Two 32-bit numbers can overflow, so the sum is kept in 64 bits.
 subset_search:
@@ -165,12 +156,12 @@ search_loop:
     addu $t5, $a2, $t5
     addu $t5, $t5, $t4          # add the high parts and the carry
 
-    bne  $t3, $s3, search_next
-    beq  $t5, $s4, search_found
+    bne  $t3, $s2, search_next
+    beq  $t5, $s3, search_found
 
 search_next:
     addi $t0, $a0, 4
-    beq  $t0, $s2, search_fail  # this was the last number
+    beq  $t0, $s1, search_fail  # this was the last number
 
     # Keep this number and search the ones after it
     sw   $a0, 4($sp)
@@ -215,12 +206,6 @@ search_done:
 #                $v0 = 1 if the sum is correct, 0 if not.
 verify_subset:
     lw   $t0, subset_count
-    blez $t0, verify_fail
-
-    lw   $t1, count
-    slt  $t2, $t1, $t0
-    bnez $t2, verify_fail       # cannot use more numbers than we have
-
     li   $t3, 0                 # index
     li   $t4, 0                 # low part of the sum
     li   $t5, 0                 # high part of the sum
