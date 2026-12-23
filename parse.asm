@@ -79,6 +79,7 @@ digit_loop:
     bgtu $t4, $t5, bad_input    # not a digit
 
     # check that the value will still fit in 32 bits
+    # (the limits are 2147483647 and -2147483648)
     li $t5, 214748364
     bgtu $t7, $t5, bad_input
     bne $t7, $t5, add_digit
@@ -121,29 +122,14 @@ target_line_end:
     li $t5, 9
     beq $t4, $t5, target_next
     li $t5, 10
-    beq $t4, $t5, target_newline
+    beq $t4, $t5, skip_spaces   # end of the first line
     li $t5, 13
-    beq $t4, $t5, target_cr
+    beq $t4, $t5, skip_spaces
     j bad_input
 
 target_next:
     addiu $t0, $t0, 1
     j target_line_end
-
-target_newline:
-    addiu $t0, $t0, 1
-    j numbers_start
-
-target_cr:
-    addiu $t0, $t0, 1
-    bgeu $t0, $t1, numbers_start
-    lbu $t4, 0($t0)
-    li $t5, 10
-    bne $t4, $t5, numbers_start
-    addiu $t0, $t0, 1
-
-numbers_start:
-    j skip_spaces
 
 check_count:
     li $t5, 2
